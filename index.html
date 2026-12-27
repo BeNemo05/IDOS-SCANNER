@@ -1,1 +1,1129 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IDOS 2.0 | Attendance Scanner</title>
+
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f3f5f9;color:#172033}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+
+.topbar{background:#192d4d;color:white;padding:17px 5%;display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
+.brand{font-size:17px;font-weight:700;letter-spacing:1.5px}
+.brand span{display:block;font-size:10px;font-weight:400;letter-spacing:2px;opacity:.7;margin-top:4px}
+.top-actions{display:flex;align-items:center;gap:12px}
+.user-info{font-size:12px;text-align:right;line-height:1.6}
+.top-button{padding:9px 13px;border:1px solid #ffffff66;background:transparent;color:white;border-radius:7px;font-size:12px}
+
+.container{width:92%;max-width:1250px;margin:28px auto}
+.page-heading{margin-bottom:22px}
+.page-heading h1{margin:0 0 7px;font-size:26px}
+.page-heading p{color:#718096;margin:0;font-size:13px;line-height:1.5}
+
+.event-selector,.panel{background:white;border-radius:12px;padding:19px;margin-bottom:20px;box-shadow:0 4px 16px #14233c0a;min-width:0}
+.field-label{display:block;font-size:12px;font-weight:700;margin-bottom:8px;color:#475569}
+select,input,textarea{width:100%;padding:12px;border:1px solid #d8deea;border-radius:8px;background:white;outline:none;color:#172033}
+select:focus,input:focus,textarea:focus{border-color:#244fe0}
+
+.main-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.panel-heading{font-size:17px;font-weight:700;margin:0 0 16px}
+#reader{width:100%;overflow:hidden;border-radius:10px;background:#101827;min-height:230px}
+#reader video{border-radius:10px;width:100%}
+.camera-placeholder{min-height:230px;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#aab6c8;text-align:center;padding:25px;background:#101827;border-radius:10px;gap:9px}
+.camera-placeholder strong{color:white;font-size:15px}
+.camera-placeholder span{font-size:12px;line-height:1.5}
+
+.camera-actions{display:flex;gap:10px;margin-top:14px}
+.primary-button,.secondary-button,.danger-button{border:0;border-radius:8px;padding:12px 15px;font-weight:700;font-size:13px}
+.primary-button{background:#244fe0;color:white}
+.primary-button:hover{background:#193fc0}
+.secondary-button{background:#edf1f7;color:#334155}
+.danger-button{background:#fff0f0;color:#a32626}
+.camera-actions button{flex:1}
+
+.feedback{display:none;border-radius:10px;padding:17px;margin-top:15px;line-height:1.5}
+.feedback h3{font-size:17px;margin:0 0 5px}
+.feedback p{font-size:13px;margin:0}
+.feedback.success{display:block;background:#e8f8ee;color:#17663a;border:1px solid #b9e7ca}
+.feedback.invalid{display:block;background:#fff0f0;color:#a32626;border:1px solid #f2c5c5}
+.feedback.duplicate{display:block;background:#fff7e6;color:#8a5700;border:1px solid #f1dfb6}
+.feedback.system{display:block;background:#f0f2f6;color:#475569;border:1px solid #d8deea}
+.participant-name{font-size:17px;font-weight:700;margin:7px 0}
+
+.manual-box{border-top:1px solid #edf0f5;margin-top:20px;padding-top:17px}
+.manual-row{display:flex;gap:8px}
+.manual-row input{flex:1;min-width:0}
+
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:17px}
+.stat{background:#f5f7fb;padding:14px 10px;border-radius:9px}
+.stat-label{color:#718096;font-size:11px;margin-bottom:7px}
+.stat-value{font-size:22px;font-weight:700}
+.present-value{color:#16804a}
+.absent-value{color:#b7791f}
+.progress-track{height:8px;background:#e8edf5;border-radius:20px;overflow:hidden;margin-bottom:18px}
+.progress-fill{height:100%;width:0;background:#20a464;transition:width .3s ease}
+
+.filters{display:flex;gap:7px;margin-bottom:12px;flex-wrap:wrap}
+.filter-button{padding:8px 12px;border-radius:20px;border:1px solid #dce2ec;background:white;color:#64748b;font-size:11px;font-weight:700}
+.filter-button.active{background:#192d4d;border-color:#192d4d;color:white}
+.search-box{margin-bottom:13px}
+.participant-list{display:grid;gap:9px;max-height:470px;overflow-y:auto}
+.participant{border:1px solid #edf0f5;padding:12px;border-radius:9px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.participant-main{min-width:0}
+.participant-main strong{display:block;font-size:13px;overflow-wrap:anywhere}
+.participant-meta{font-size:11px;color:#718096;margin-top:5px;line-height:1.5}
+.participant-status{font-size:10px;font-weight:700;padding:6px 9px;border-radius:20px;white-space:nowrap}
+.participant-status.present{background:#e8f8ee;color:#17663a}
+.participant-status.absent{background:#fff5df;color:#936000}
+.undo-button{border:0;background:transparent;color:#b32626;text-decoration:underline;font-size:11px;padding:5px 0 0}
+.empty-state{padding:25px 12px;text-align:center;color:#8792a3;font-size:13px;line-height:1.6}
+.notice{padding:13px;border-radius:8px;background:#f1f5f9;color:#64748b;font-size:12px;line-height:1.5}
+.notice.error{background:#fff0f0;color:#a32626}
+
+.loading-screen{min-height:100vh;display:flex;justify-content:center;align-items:center;padding:20px;color:#64748b;font-size:14px;text-align:center}
+.footer{text-align:center;color:#8792a3;font-size:11px;padding:28px}
+.modal-backdrop{display:none;position:fixed;inset:0;z-index:1000;background:#0a142399;align-items:center;justify-content:center;padding:20px}
+.modal{background:white;width:100%;max-width:430px;padding:23px;border-radius:13px}
+.modal h3{margin:0 0 10px}
+.modal p{font-size:13px;color:#64748b;line-height:1.5}
+.modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:17px}
+
+.bridge-frame{position:fixed;width:1px;height:1px;left:-10px;bottom:-10px;opacity:0;pointer-events:none;border:0}
+
+@media(max-width:850px){.main-grid{grid-template-columns:1fr}}
+@media(max-width:600px){
+.topbar{padding:15px 4%}
+.container{width:94%;margin-top:20px}
+.top-actions{width:100%;justify-content:space-between}
+.user-info{text-align:left}
+.panel{padding:16px}
+.camera-actions,.manual-row{flex-direction:column}
+}
+</style>
+</head>
+
+<body>
+
+<div id="loadingScreen" class="loading-screen">
+  Connecting to IDOS...
+</div>
+
+<iframe
+  id="bridgeFrame"
+  class="bridge-frame"
+  title="IDOS secure API bridge"
+  allow="camera"
+></iframe>
+
+<div id="app" style="display:none">
+
+<header class="topbar">
+  <div class="brand">
+    IDOS 2.0
+    <span>ATTENDANCE SCANNER</span>
+  </div>
+  <div class="top-actions">
+    <div class="user-info">
+      <div id="userName">Operator</div>
+      <div id="userRole">Role</div>
+    </div>
+    <button class="top-button" onclick="goDashboard()">Dashboard</button>
+  </div>
+</header>
+
+<main class="container">
+
+<section class="page-heading">
+  <h1>Participant Check-in</h1>
+  <p>Scan individual participant tickets to validate entry and record attendance.</p>
+</section>
+
+<section class="event-selector">
+  <label class="field-label" for="eventSelect">SELECT EVENT</label>
+  <select id="eventSelect" onchange="changeEvent()">
+    <option value="">Loading authorised events...</option>
+  </select>
+  <div id="eventMessage" style="margin-top:10px"></div>
+</section>
+
+<div class="main-grid">
+
+<section class="panel">
+  <h2 class="panel-heading">QR Scanner</h2>
+
+  <div id="cameraPlaceholder" class="camera-placeholder">
+    <strong>Camera is not running</strong>
+    <span>Select an event and start the camera to scan participant tickets.</span>
+  </div>
+
+  <div id="reader" style="display:none"></div>
+
+  <div class="camera-actions">
+    <button id="startCameraButton" class="primary-button" onclick="startCamera()" disabled>Start Camera</button>
+    <button id="stopCameraButton" class="secondary-button" onclick="stopCamera()" disabled>Stop Camera</button>
+  </div>
+
+  <div id="feedback" class="feedback">
+    <h3 id="feedbackTitle"></h3>
+    <div id="feedbackName" class="participant-name"></div>
+    <p id="feedbackMessage"></p>
+  </div>
+
+  <div class="manual-box">
+    <label class="field-label" for="manualToken">MANUAL TICKET TOKEN</label>
+    <div class="manual-row">
+      <input type="text" id="manualToken" placeholder="Enter or paste ticket token" autocomplete="off">
+      <button class="primary-button" id="manualScanButton" onclick="submitManualToken()" disabled>Validate</button>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <h2 class="panel-heading">Attendance Overview</h2>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-label">TOTAL</div>
+      <div class="stat-value" id="totalCount">—</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">PRESENT</div>
+      <div class="stat-value present-value" id="presentCount">—</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">ABSENT</div>
+      <div class="stat-value absent-value" id="absentCount">—</div>
+    </div>
+  </div>
+
+  <div class="progress-track">
+    <div id="attendanceProgress" class="progress-fill"></div>
+  </div>
+
+  <div class="filters">
+    <button class="filter-button active" data-filter="ALL" onclick="setFilter('ALL',this)">ALL</button>
+    <button class="filter-button" data-filter="PRESENT" onclick="setFilter('PRESENT',this)">PRESENT</button>
+    <button class="filter-button" data-filter="ABSENT" onclick="setFilter('ABSENT',this)">ABSENT</button>
+  </div>
+
+  <div class="search-box">
+    <input type="search" id="participantSearch" placeholder="Search name, mobile, email or slot..." oninput="scheduleAttendanceRefresh()">
+  </div>
+
+  <div id="participantList" class="participant-list">
+    <div class="empty-state">Select an event to load its participants.</div>
+  </div>
+</section>
+
+</div>
+</main>
+
+<div class="footer">DIGITAL OPERATIONS SYSTEM · IDOS 2.0</div>
+</div>
+
+<div id="undoModal" class="modal-backdrop">
+  <div class="modal">
+    <h3>Reverse participant check-in</h3>
+    <p id="undoParticipantText">This will change the participant's attendance status to ABSENT.</p>
+    <label class="field-label" for="undoReason">REASON FOR REVERSAL</label>
+    <textarea id="undoReason" rows="4" style="resize:vertical" placeholder="Enter a mandatory reason..."></textarea>
+    <div class="modal-actions">
+      <button class="secondary-button" onclick="closeUndoModal()">Cancel</button>
+      <button id="confirmUndoButton" class="danger-button" onclick="confirmUndo()">Confirm Undo</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* =========================================================
+   CONFIGURATION
+   ========================================================= */
+
+const APPS_SCRIPT_URL =
+  "https://script.google.com/macros/s/AKfycby8cT6nMh2GqAAiw2vA1IpwREq0rHxo5S6QCAjxuNVNR4NGWUKjFlqWuOJs_-hlVVHESg/exec";
+
+const BRIDGE_URL = APPS_SCRIPT_URL + "?page=scannerbridge";
+
+const BRIDGE_CHANNEL = "IDOS_SCANNER";
+const LAUNCH_CHANNEL = "IDOS_SCANNER_LAUNCH";
+
+let IDOS_SESSION_TOKEN = "";
+let IDOS_USER = null;
+
+let bridgeReady = false;
+let bridgeRequests = {};
+let bridgeRequestCounter = 0;
+
+let scannerInstance = null;
+let scannerRunning = false;
+let scanInProgress = false;
+let selectedEventId = "";
+let currentFilter = "ALL";
+let attendanceRefreshTimer = null;
+let currentUndoParticipant = null;
+let lastScannedToken = "";
+let lastScannedAt = 0;
+let attendanceRequestCounter = 0;
+
+/* =========================================================
+   SESSION HANDOFF
+   ========================================================= */
+
+function initializeSessionHandoff() {
+  const savedToken = sessionStorage.getItem("IDOS_SESSION_TOKEN");
+
+  if (savedToken) {
+    IDOS_SESSION_TOKEN = savedToken;
+    initializeScanner();
+    return;
+  }
+
+  window.addEventListener("message", function(event) {
+    if (event.source !== window.opener) return;
+
+    const data = event.data;
+
+    if (
+      !data ||
+      data.channel !== LAUNCH_CHANNEL ||
+      data.action !== "SESSION_HANDOFF" ||
+      typeof data.token !== "string" ||
+      !data.token.trim()
+    ) return;
+
+    IDOS_SESSION_TOKEN = data.token.trim();
+    sessionStorage.setItem("IDOS_SESSION_TOKEN", IDOS_SESSION_TOKEN);
+
+    window.removeEventListener("message", arguments.callee);
+    initializeScanner();
+  });
+
+  if (window.opener) {
+    window.opener.postMessage({
+      channel: LAUNCH_CHANNEL,
+      action: "SCANNER_READY"
+    }, "*");
+  } else {
+    showLoadingError(
+      "No IDOS session was transferred. Please launch the scanner from your authenticated IDOS Dashboard."
+    );
+  }
+}
+
+/* =========================================================
+   BRIDGE COMMUNICATION
+   ========================================================= */
+
+function initializeBridge() {
+  const frame = document.getElementById("bridgeFrame");
+
+  frame.src = BRIDGE_URL;
+
+  frame.addEventListener("load", function() {
+    sendBridgePing();
+  });
+
+  window.addEventListener("message", function(event) {
+    if (event.source !== frame.contentWindow) return;
+
+    const data = event.data;
+
+    if (!data || data.channel !== BRIDGE_CHANNEL) return;
+
+    if (data.action === "IDOS_BRIDGE_READY") {
+      bridgeReady = true;
+      return;
+    }
+
+    if (data.action === "IDOS_API_RESPONSE") {
+      const pending = bridgeRequests[data.requestId];
+      if (!pending) return;
+
+      clearTimeout(pending.timeout);
+      delete bridgeRequests[data.requestId];
+
+      if (data.success) {
+        pending.resolve(data.data);
+      } else {
+        pending.reject(new Error(data.message || "Apps Script request failed."));
+      }
+    }
+  });
+
+  setInterval(function() {
+    if (!bridgeReady) sendBridgePing();
+  }, 1500);
+}
+
+function sendBridgePing() {
+  const frame = document.getElementById("bridgeFrame");
+  if (!frame.contentWindow) return;
+
+  frame.contentWindow.postMessage({
+    channel: BRIDGE_CHANNEL,
+    action: "IDOS_BRIDGE_PING"
+  }, "*");
+}
+
+function apiCall(method, args) {
+  return new Promise(function(resolve, reject) {
+    const allowedMethods = [
+      "validateIDOSSession",
+      "getIDOSScannerEvents",
+      "scanIDOSParticipant",
+      "getIDOSAttendanceList",
+      "undoIDOSCheckIn"
+    ];
+
+    if (!allowedMethods.includes(method)) {
+      reject(new Error("API method is not permitted."));
+      return;
+    }
+
+    const requestId = "IDOS_" + (++bridgeRequestCounter) + "_" + Date.now();
+
+    const timeout = setTimeout(function() {
+      delete bridgeRequests[requestId];
+      reject(new Error("Apps Script request timed out. Please try again."));
+    }, 45000);
+
+    bridgeRequests[requestId] = {
+      resolve: resolve,
+      reject: reject,
+      timeout: timeout
+    };
+
+    const send = function() {
+      if (!bridgeReady) {
+        setTimeout(send, 250);
+        return;
+      }
+
+      const frame = document.getElementById("bridgeFrame");
+
+      frame.contentWindow.postMessage({
+        channel: BRIDGE_CHANNEL,
+        action: "IDOS_API_REQUEST",
+        requestId: requestId,
+        method: method,
+        args: args || []
+      }, "*");
+    };
+
+    send();
+  });
+}
+
+/* =========================================================
+   COMMON HELPERS
+   ========================================================= */
+
+function escapeHTML(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+function showLoadingError(message) {
+  document.getElementById("loadingScreen").innerHTML =
+    '<div class="notice error">' +
+    escapeHTML(message) +
+    '<br><br><button class="secondary-button" onclick="goDashboard()">Return to IDOS</button></div>';
+}
+
+function goDashboard() {
+  window.location.href = APPS_SCRIPT_URL + "?page=dashboard";
+}
+
+function showEventMessage(message, isError) {
+  const element = document.getElementById("eventMessage");
+
+  element.innerHTML = message
+    ? '<div class="notice ' + (isError ? "error" : "") + '">' +
+      escapeHTML(message) + '</div>'
+    : "";
+}
+
+/* =========================================================
+   SESSION VALIDATION
+   ========================================================= */
+
+async function initializeScanner() {
+  if (!IDOS_SESSION_TOKEN) {
+    showLoadingError("No active IDOS session found. Please sign in.");
+    return;
+  }
+
+  try {
+    const result = await apiCall(
+      "validateIDOSSession",
+      [IDOS_SESSION_TOKEN]
+    );
+
+    if (!result || result.authenticated !== true) {
+      sessionStorage.removeItem("IDOS_SESSION_TOKEN");
+      showLoadingError("Your session is invalid or expired. Return to IDOS and log in again.");
+      return;
+    }
+
+    IDOS_USER = result;
+
+    document.getElementById("userName").textContent =
+      result.fullName || "Operator";
+
+    document.getElementById("userRole").textContent =
+      result.role || "User";
+
+    document.getElementById("loadingScreen").style.display = "none";
+    document.getElementById("app").style.display = "block";
+
+    await loadAuthorisedEvents();
+
+  } catch (error) {
+    showLoadingError(error.message || "Unable to validate session.");
+  }
+}
+
+/* =========================================================
+   EVENT LOADING
+   ========================================================= */
+
+async function loadAuthorisedEvents() {
+  showEventMessage("Loading your authorised events...", false);
+
+  try {
+    const result = await apiCall(
+      "getIDOSScannerEvents",
+      [IDOS_SESSION_TOKEN]
+    );
+
+    const select = document.getElementById("eventSelect");
+
+    if (!result || result.success !== true) {
+      select.innerHTML = '<option value="">Unable to load events</option>';
+      showEventMessage(result && result.message ? result.message : "Could not retrieve authorised events.", true);
+      return;
+    }
+
+    const events = result.events || [];
+
+    if (!events.length) {
+      select.innerHTML = '<option value="">No authorised events available</option>';
+      showEventMessage("You currently have no active event assignments.", true);
+      return;
+    }
+
+    select.innerHTML =
+      '<option value="">Select an event</option>' +
+      events.map(function(event) {
+        return '<option value="' + escapeHTML(event.eventId) + '">' +
+          escapeHTML(event.eventName) +
+          (event.eventCode ? " (" + escapeHTML(event.eventCode) + ")" : "") +
+          '</option>';
+      }).join("");
+
+    showEventMessage(events.length + " authorised event(s) available.", false);
+
+  } catch (error) {
+    showEventMessage(error.message || "Event loading failed.", true);
+  }
+}
+
+function changeEvent() {
+  const newEventId = document.getElementById("eventSelect").value;
+
+  stopCamera();
+  selectedEventId = newEventId;
+
+  hideFeedback();
+  document.getElementById("participantSearch").value = "";
+
+  document.getElementById("startCameraButton").disabled = !selectedEventId;
+  document.getElementById("manualScanButton").disabled = !selectedEventId;
+
+  if (!selectedEventId) {
+    document.getElementById("participantList").innerHTML =
+      '<div class="empty-state">Select an event to load participants.</div>';
+    updateCounts(null);
+    return;
+  }
+
+  loadAttendance();
+}
+
+/* =========================================================
+   CAMERA CONTROL
+   ========================================================= */
+
+async function startCamera() {
+  if (!selectedEventId) {
+    alert("Please select an event first.");
+    return;
+  }
+
+  if (scannerRunning) return;
+
+  if (typeof Html5Qrcode === "undefined") {
+    showFeedback("SYSTEM ERROR", "QR scanning library could not be loaded.", "", "system");
+    return;
+  }
+
+  document.getElementById("cameraPlaceholder").style.display = "none";
+  document.getElementById("reader").style.display = "block";
+  document.getElementById("startCameraButton").disabled = true;
+
+  scannerInstance = new Html5Qrcode("reader");
+
+  try {
+    await scannerInstance.start(
+      { facingMode: "environment" },
+      {
+        fps: 10,
+        qrbox: function(width, height) {
+          const size = Math.floor(Math.min(width, height) * 0.72);
+          return {
+            width: Math.min(size, 300),
+            height: Math.min(size, 300)
+          };
+        }
+      },
+      function(decodedText) {
+        processScannedQRCode(decodedText);
+      },
+      function() {}
+    );
+
+    scannerRunning = true;
+    document.getElementById("stopCameraButton").disabled = false;
+
+    showFeedback(
+      "CAMERA ACTIVE",
+      "Point the camera at a participant's QR ticket.",
+      "",
+      "system"
+    );
+
+  } catch (error) {
+    scannerRunning = false;
+
+    try {
+      await scannerInstance.clear();
+    } catch (e) {}
+
+    scannerInstance = null;
+
+    document.getElementById("reader").style.display = "none";
+    document.getElementById("cameraPlaceholder").style.display = "flex";
+    document.getElementById("startCameraButton").disabled = false;
+
+    showFeedback(
+      "CAMERA ERROR",
+      error && error.message ? error.message : "Unable to access camera. Check browser permissions.",
+      "",
+      "system"
+    );
+  }
+}
+
+async function stopCamera() {
+  const instance = scannerInstance;
+
+  if (!instance) {
+    scannerRunning = false;
+    document.getElementById("reader").style.display = "none";
+    document.getElementById("cameraPlaceholder").style.display = "flex";
+    document.getElementById("startCameraButton").disabled = !selectedEventId;
+    document.getElementById("stopCameraButton").disabled = true;
+    return;
+  }
+
+  try {
+    if (scannerRunning) await instance.stop();
+  } catch (error) {
+    console.warn("Camera stop issue:", error);
+  }
+
+  try {
+    await instance.clear();
+  } catch (error) {}
+
+  scannerRunning = false;
+  scannerInstance = null;
+
+  document.getElementById("reader").style.display = "none";
+  document.getElementById("cameraPlaceholder").style.display = "flex";
+  document.getElementById("startCameraButton").disabled = !selectedEventId;
+  document.getElementById("stopCameraButton").disabled = true;
+}
+
+/* =========================================================
+   QR TOKEN EXTRACTION
+   ========================================================= */
+
+function extractTicketToken(decodedValue) {
+  const raw = String(decodedValue || "").trim();
+  if (!raw) return "";
+
+  try {
+    const url = new URL(raw);
+    const token =
+      url.searchParams.get("verify") ||
+      url.searchParams.get("token") ||
+      url.searchParams.get("ticketToken") ||
+      url.searchParams.get("t");
+
+    if (token) return token.trim();
+  } catch (error) {}
+
+  try {
+    const parsed = JSON.parse(raw);
+
+    if (typeof parsed === "string") return parsed.trim();
+
+    if (parsed && typeof parsed === "object") {
+      const token =
+        parsed.verify ||
+        parsed.ticketToken ||
+        parsed.token ||
+        parsed.t;
+
+      if (token) return String(token).trim();
+    }
+  } catch (error) {}
+
+  return raw;
+}
+
+/* =========================================================
+   SCAN PROCESSING
+   ========================================================= */
+
+function processScannedQRCode(decodedText) {
+  if (scanInProgress || !selectedEventId) return;
+
+  const token = extractTicketToken(decodedText);
+  if (!token) return;
+
+  const now = Date.now();
+
+  if (token === lastScannedToken && now - lastScannedAt < 2500) return;
+
+  lastScannedToken = token;
+  lastScannedAt = now;
+
+  submitTicketToken(token);
+}
+
+function submitManualToken() {
+  const token = document.getElementById("manualToken").value.trim();
+
+  if (!token) {
+    alert("Enter a ticket token.");
+    return;
+  }
+
+  submitTicketToken(extractTicketToken(token));
+}
+
+async function submitTicketToken(token) {
+  if (scanInProgress) return;
+
+  if (!selectedEventId) {
+    alert("Select an event first.");
+    return;
+  }
+
+  if (!token) {
+    showFeedback("INVALID TICKET", "No ticket token was detected.", "", "invalid");
+    return;
+  }
+
+  scanInProgress = true;
+  document.getElementById("manualScanButton").disabled = true;
+
+  showFeedback("VALIDATING...", "Checking ticket and event registration.", "", "system");
+
+  try {
+    const result = await apiCall(
+      "scanIDOSParticipant",
+      [
+        IDOS_SESSION_TOKEN,
+        {
+          eventId: selectedEventId,
+          ticketToken: token,
+          scannerDevice: navigator.userAgent
+        }
+      ]
+    );
+
+    handleScanResult(result);
+
+  } catch (error) {
+    showFeedback(
+      "SYSTEM ERROR",
+      error.message || "The server could not process this scan.",
+      "",
+      "system"
+    );
+
+  } finally {
+    scanInProgress = false;
+    document.getElementById("manualScanButton").disabled = !selectedEventId;
+  }
+}
+
+/* =========================================================
+   SCAN FEEDBACK
+   ========================================================= */
+
+function handleScanResult(result) {
+  if (!result) {
+    showFeedback("SYSTEM ERROR", "The server returned an empty response.", "", "system");
+    return;
+  }
+
+  const participant = result.participant || {};
+  const name = participant.name || "";
+
+  if (result.result === "SUCCESS" && result.success === true) {
+    showFeedback(
+      "CHECK-IN SUCCESSFUL",
+      result.message || "Participant attendance recorded.",
+      name,
+      "success"
+    );
+
+    playSuccessFeedback();
+    document.getElementById("manualToken").value = "";
+    loadAttendance();
+    return;
+  }
+
+  if (result.result === "DUPLICATE") {
+    showFeedback(
+      "ALREADY CHECKED IN",
+      result.message || "This participant has already checked in.",
+      name,
+      "duplicate"
+    );
+    playWarningFeedback();
+    return;
+  }
+
+  if (result.result === "INVALID") {
+    showFeedback(
+      "INVALID TICKET",
+      result.message || "This ticket cannot be accepted.",
+      "",
+      "invalid"
+    );
+    playWarningFeedback();
+    return;
+  }
+
+  showFeedback("SYSTEM ERROR", result.message || "An unexpected error occurred.", "", "system");
+}
+
+function showFeedback(title, message, participantName, type) {
+  const box = document.getElementById("feedback");
+  box.className = "feedback " + type;
+  box.style.display = "block";
+
+  document.getElementById("feedbackTitle").textContent = title || "";
+  document.getElementById("feedbackName").textContent = participantName || "";
+  document.getElementById("feedbackMessage").textContent = message || "";
+}
+
+function hideFeedback() {
+  const box = document.getElementById("feedback");
+  box.className = "feedback";
+  box.style.display = "none";
+
+  document.getElementById("feedbackTitle").textContent = "";
+  document.getElementById("feedbackName").textContent = "";
+  document.getElementById("feedbackMessage").textContent = "";
+}
+
+function playSuccessFeedback() {
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+
+    if (AudioContext) {
+      const audio = new AudioContext();
+      const oscillator = audio.createOscillator();
+      const gain = audio.createGain();
+
+      oscillator.connect(gain);
+      gain.connect(audio.destination);
+      oscillator.frequency.value = 880;
+      oscillator.type = "sine";
+
+      gain.gain.setValueAtTime(0.15, audio.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.22);
+
+      oscillator.start();
+      oscillator.stop(audio.currentTime + 0.22);
+      oscillator.onended = function() { audio.close(); };
+    }
+  } catch (error) {
+    console.warn("Audio feedback unavailable.");
+  }
+
+  if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+}
+
+function playWarningFeedback() {
+  if (navigator.vibrate) navigator.vibrate([250]);
+}
+
+/* =========================================================
+   ATTENDANCE LIST
+   ========================================================= */
+
+function setFilter(filter, button) {
+  currentFilter = filter;
+
+  document.querySelectorAll(".filter-button").forEach(function(item) {
+    item.classList.remove("active");
+  });
+
+  button.classList.add("active");
+  loadAttendance();
+}
+
+function scheduleAttendanceRefresh() {
+  clearTimeout(attendanceRefreshTimer);
+  attendanceRefreshTimer = setTimeout(loadAttendance, 350);
+}
+
+async function loadAttendance() {
+  if (!selectedEventId) return;
+
+  const requestNumber = ++attendanceRequestCounter;
+
+  document.getElementById("participantList").innerHTML =
+    '<div class="empty-state">Loading participants...</div>';
+
+  const search = document.getElementById("participantSearch").value.trim();
+
+  try {
+    const result = await apiCall(
+      "getIDOSAttendanceList",
+      [
+        IDOS_SESSION_TOKEN,
+        {
+          eventId: selectedEventId,
+          filter: currentFilter,
+          search: search
+        }
+      ]
+    );
+
+    if (requestNumber !== attendanceRequestCounter) return;
+
+    if (!result || result.success !== true) {
+      document.getElementById("participantList").innerHTML =
+        '<div class="notice error">' +
+        escapeHTML(result && result.message ? result.message : "Could not load attendance.") +
+        '</div>';
+      return;
+    }
+
+    updateCounts(result.counts || {});
+    renderParticipants(result.participants || []);
+
+  } catch (error) {
+    if (requestNumber !== attendanceRequestCounter) return;
+
+    document.getElementById("participantList").innerHTML =
+      '<div class="notice error">' +
+      escapeHTML(error.message || "Attendance loading failed.") +
+      '</div>';
+  }
+}
+
+function updateCounts(counts) {
+  const total = Number(counts.total || 0);
+  const present = Number(counts.present || 0);
+  const absent = Number(counts.absent || 0);
+
+  document.getElementById("totalCount").textContent = total;
+  document.getElementById("presentCount").textContent = present;
+  document.getElementById("absentCount").textContent = absent;
+
+  const percentage = total > 0 ? (present / total) * 100 : 0;
+  document.getElementById("attendanceProgress").style.width = percentage + "%";
+}
+
+function renderParticipants(participants) {
+  const list = document.getElementById("participantList");
+
+  if (!participants.length) {
+    list.innerHTML =
+      '<div class="empty-state">No participants found for this filter or search.</div>';
+    return;
+  }
+
+  const isAdmin = IDOS_USER &&
+    ["ADMIN", "FEST_OWNER"].includes(String(IDOS_USER.role || "").toUpperCase());
+
+  list.innerHTML = participants.map(function(person) {
+    const present =
+      String(person.attendanceStatus || "").toUpperCase() === "PRESENT";
+
+    const statusClass = present ? "present" : "absent";
+
+    const undoButton = isAdmin && present
+      ? '<button class="undo-button" data-member-id="' +
+        escapeHTML(person.entryMemberId) +
+        '" data-name="' + escapeHTML(person.name || "") +
+        '" onclick="openUndoFromButton(this)">Reverse check-in</button>'
+      : "";
+
+    return '<div class="participant">' +
+      '<div class="participant-main">' +
+        '<strong>' + escapeHTML(person.name || "Unnamed participant") + '</strong>' +
+        '<div class="participant-meta">' +
+          'Slot: ' + escapeHTML(person.slotNumber || "—") +
+          '<br>' + escapeHTML(person.mobile || person.email || "") +
+          (present && person.checkedInAt
+            ? '<br>Checked in: ' + escapeHTML(formatDate(person.checkedInAt))
+            : "") +
+          '<br>' + undoButton +
+        '</div>' +
+      '</div>' +
+      '<span class="participant-status ' + statusClass + '">' +
+        (present ? "PRESENT" : "ABSENT") +
+      '</span>' +
+    '</div>';
+  }).join("");
+}
+
+function openUndoFromButton(button) {
+  openUndoModal(
+    button.getAttribute("data-member-id"),
+    button.getAttribute("data-name")
+  );
+}
+
+function formatDate(value) {
+  if (!value) return "";
+
+  const date = new Date(value);
+  if (isNaN(date.getTime())) return String(value);
+
+  return date.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+}
+
+/* =========================================================
+   ADMIN UNDO
+   ========================================================= */
+
+function openUndoModal(entryMemberId, name) {
+  currentUndoParticipant = entryMemberId;
+
+  document.getElementById("undoParticipantText").textContent =
+    "Reverse the check-in for " + name +
+    "? Attendance will become ABSENT and the original scan history will remain.";
+
+  document.getElementById("undoReason").value = "";
+  document.getElementById("undoModal").style.display = "flex";
+}
+
+function closeUndoModal() {
+  document.getElementById("undoModal").style.display = "none";
+  currentUndoParticipant = null;
+}
+
+async function confirmUndo() {
+  const reason = document.getElementById("undoReason").value.trim();
+
+  if (!currentUndoParticipant) {
+    alert("No participant selected.");
+    return;
+  }
+
+  if (!reason) {
+    alert("Please enter a reason for reversal.");
+    return;
+  }
+
+  const button = document.getElementById("confirmUndoButton");
+  const memberId = currentUndoParticipant;
+
+  button.disabled = true;
+  button.textContent = "Processing...";
+
+  try {
+    const result = await apiCall(
+      "undoIDOSCheckIn",
+      [
+        IDOS_SESSION_TOKEN,
+        {
+          entryMemberId: memberId,
+          reason: reason
+        }
+      ]
+    );
+
+    if (!result || result.success !== true) {
+      alert(result && result.message ? result.message : "Unable to reverse check-in.");
+      return;
+    }
+
+    closeUndoModal();
+
+    showFeedback(
+      "CHECK-IN REVERSED",
+      result.message || "Attendance status changed to ABSENT.",
+      "",
+      "system"
+    );
+
+    loadAttendance();
+
+  } catch (error) {
+    alert(error.message || "Undo operation failed.");
+
+  } finally {
+    button.disabled = false;
+    button.textContent = "Confirm Undo";
+  }
+}
+
+/* =========================================================
+   STARTUP AND CLEANUP
+   ========================================================= */
+
+window.addEventListener("load", function() {
+  initializeBridge();
+  initializeSessionHandoff();
+});
+
+window.addEventListener("beforeunload", function() {
+  if (scannerInstance && scannerRunning) {
+    scannerInstance.stop().catch(function() {});
+  }
+});
+</script>
+
+</body>
+</html>
+
