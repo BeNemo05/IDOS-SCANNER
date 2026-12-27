@@ -421,7 +421,6 @@
 
 const IDOS_SCANNER_CONFIG = Object.freeze({
 
-  // REPLACE THIS WITH YOUR ACTUAL CLOUDFLARE WORKER URL.
   WORKER_URL: "https://idos-api.naeembadagi2.workers.dev/",
 
   SCANNER_DEVICE: "IDOS-GITHUB-SCANNER",
@@ -539,6 +538,7 @@ function isAllowedDashboardOrigin(origin) {
   } catch (error) {
     return false;
   }
+
 }
 
 
@@ -562,8 +562,6 @@ function announceReady() {
 }
 
 
-// Repeat READY messages because the dashboard may
-// still be attaching its message listener.
 const readyInterval = setInterval(function() {
 
   if (launchReceived || !window.opener) {
@@ -602,7 +600,7 @@ window.addEventListener("message", async function(event) {
   ).trim();
 
   if (!launchToken) {
-    showNotice("The dashboard sent an invalid launch token.");
+    showNotice("The dashboard sent an invalid launch token.", "error");
     return;
   }
 
@@ -619,13 +617,6 @@ window.addEventListener("message", async function(event) {
    ============================================================ */
 
 async function callScannerApi(action, payload) {
-
-  if (
-    !IDOS_SCANNER_CONFIG.WORKER_URL ||
-    IDOS_SCANNER_CONFIG.WORKER_URL.indexOf("PASTE_") === 0
-  ) {
-    throw new Error("Cloudflare Worker URL has not been configured.");
-  }
 
   const response = await fetch(
     IDOS_SCANNER_CONFIG.WORKER_URL,
@@ -660,6 +651,59 @@ async function callScannerApi(action, payload) {
   }
 
   return result.data;
+
+}
+
+
+/* ============================================================
+   NORMALISE OPERATOR IDENTITY
+   ============================================================ */
+
+function normaliseScannerUser(source) {
+
+  source = source || {};
+
+  // Launch exchange may return identity inside "operator".
+  const operator =
+    source.operator ||
+    source.user ||
+    source.scannerUser ||
+    source;
+
+  return {
+
+    userId:
+      operator.userId ||
+      operator.UserID ||
+      source.userId ||
+      source.UserID ||
+      "",
+
+    fullName:
+      operator.fullName ||
+      operator.FullName ||
+      operator.name ||
+      operator.Name ||
+      source.fullName ||
+      source.FullName ||
+      "IDOS Operator",
+
+    email:
+      operator.email ||
+      operator.Email ||
+      source.email ||
+      source.Email ||
+      "",
+
+    role:
+      operator.role ||
+      operator.Role ||
+      source.role ||
+      source.Role ||
+      "SCANNER"
+
+  };
+
 }
 
 
@@ -688,7 +732,6 @@ async function exchangeLaunchToken(launchToken) {
 
     scannerToken = result.scannerToken;
 
-    // Scanner token is stored only in this tab's session.
     sessionStorage.setItem(
       "IDOS_SCANNER_SESSION_TOKEN",
       scannerToken
@@ -702,7 +745,7 @@ async function exchangeLaunchToken(launchToken) {
 
     sessionStorage.removeItem("IDOS_SCANNER_SESSION_TOKEN");
 
-    element("initialNotice").classList.add("hidden");
+    element("initialNotice").classList.remove("hidden");
 
     showNotice(
       error.message || "Unable to authenticate scanner.",
@@ -767,7 +810,7 @@ async function restoreScannerSession() {
 
 async function initialiseScanner(user) {
 
-  scannerUser = user || {};
+  scannerUser = normaliseScannerUser(user);
 
   element("initialNotice").classList.add("hidden");
   element("fatalNotice").classList.add("hidden");
@@ -776,10 +819,10 @@ async function initialiseScanner(user) {
   element("logoutButton").classList.remove("hidden");
 
   element("operatorName").textContent =
-    scannerUser.fullName || "IDOS Operator";
+    scannerUser.fullName;
 
   element("operatorRole").textContent =
-    scannerUser.role || "Scanner";
+    scannerUser.role;
 
   await loadAssignedEvents();
 
@@ -794,7 +837,8 @@ async function loadAssignedEvents() {
 
   const select = element("eventSelect");
 
-  select.innerHTML = '<option value="">Loading events...</option>';
+  select.innerHTML =
+    '<option value="">Loading assigned events...</option>';
 
   element("startButton").disabled = true;
 
@@ -833,8 +877,13 @@ async function loadAssignedEvents() {
 
     assignedEvents.forEach(function(event) {
 
-      const eventId = event.EventID || event.eventId;
-      const eventName = event.EventName || event.eventName;
+      const eventId =
+        event.EventID ||
+        event.eventId;
+
+      const eventName =
+        event.EventName ||
+        event.eventName;
 
       if (!eventId) return;
 
@@ -843,6 +892,18 @@ async function loadAssignedEvents() {
       );
 
     });
+
+    if (select.options.length <= 1) {
+
+      select.innerHTML =
+        '<option value="">No valid assigned events available</option>';
+
+      setCameraStatus(
+        "The server did not return valid event identifiers."
+      );
+
+      return;
+    }
 
     setCameraStatus("Select an event to begin scanning.");
 
@@ -864,7 +925,12 @@ async function loadAssignedEvents() {
    EVENT SELECTION
    ============================================================ */
 
-function onEventChange() {
+async function onEventChange() {
+
+  // Prevent a camera session from continuing across event changes.
+  if (cameraRunning) {
+    await stopCamera();
+  }
 
   const eventId = element("eventSelect").value;
 
@@ -890,8 +956,15 @@ function onEventChange() {
 
   if (event) {
 
-    const name = event.EventName || event.eventName || "";
-    const code = event.EventCode || event.eventCode || "";
+    const name =
+      event.EventName ||
+      event.eventName ||
+      "";
+
+    const code =
+      event.EventCode ||
+      event.eventCode ||
+      "";
 
     info.textContent = code
       ? name + " · " + code
@@ -970,6 +1043,7 @@ async function startCamera() {
       preferredCamera.id,
       {
         fps: 10,
+
         qrbox: function(width, height) {
 
           const size = Math.floor(
@@ -982,11 +1056,12 @@ async function startCamera() {
           };
 
         },
+
         aspectRatio: 1.0
       },
       onQrDecoded,
       function() {
-        // Ignore normal frame decode failures.
+        // Normal frame decode failures are ignored.
       }
     );
 
@@ -1003,12 +1078,17 @@ async function startCamera() {
 
     cameraRunning = false;
 
-    element("startButton").disabled = false;
+    element("startButton").disabled =
+      !element("eventSelect").value;
+
+    element("startButton").classList.remove("hidden");
+    element("stopButton").classList.add("hidden");
 
     setCameraStatus("Camera could not start.");
 
     showNotice(
-      error.message || "Unable to access camera. Check browser permissions.",
+      error.message ||
+      "Unable to access camera. Check browser permissions.",
       "error"
     );
 
@@ -1031,7 +1111,9 @@ async function stopCamera() {
 
     element("stopButton").classList.add("hidden");
     element("startButton").classList.remove("hidden");
-    element("startButton").disabled = !element("eventSelect").value;
+
+    element("startButton").disabled =
+      !element("eventSelect").value;
 
     setCameraStatus("Camera stopped.");
 
@@ -1059,7 +1141,7 @@ function extractTicketToken(decodedText) {
     return "";
   }
 
-  // Support raw ticket tokens.
+  // Support QR codes containing a ticket URL.
   try {
 
     const url = new URL(value);
@@ -1087,15 +1169,19 @@ function extractTicketToken(decodedText) {
         parsed.token ||
         parsed.TicketToken;
 
-      if (token) return String(token).trim();
+      if (token) {
+        return String(token).trim();
+      }
 
     } catch (error) {
-      // Not valid JSON; treat as raw token.
+      // Not valid JSON; continue as raw token.
     }
 
   }
 
+  // Support raw individual ticket tokens.
   return value;
+
 }
 
 
@@ -1138,11 +1224,12 @@ async function onQrDecoded(decodedText) {
       }
     );
 
-    handleScanSuccess(result);
+    handleScanResult(result);
 
   } catch (error) {
 
-    const message = error.message || "Ticket verification failed.";
+    const message =
+      error.message || "Ticket verification failed.";
 
     const isDuplicate =
       /already|duplicate|checked.?in|present/i.test(message);
@@ -1161,20 +1248,11 @@ async function onQrDecoded(decodedText) {
 
     scanInProgress = false;
 
-    // Allow the camera to continue scanning.
     if (cameraRunning && html5QrCode) {
 
       setTimeout(function() {
 
         lastScannedText = "";
-
-        try {
-          if (html5QrCode.isScanning) {
-            html5QrCode.resume();
-          }
-        } catch (error) {
-          // Scanner may already be running.
-        }
 
       }, 1200);
 
@@ -1186,12 +1264,79 @@ async function onQrDecoded(decodedText) {
 
 
 /* ============================================================
-   SUCCESSFUL CHECK-IN DISPLAY
+   INTERPRET SERVER SCAN RESULT
    ============================================================ */
 
-function handleScanSuccess(result) {
+function handleScanResult(result) {
 
   result = result || {};
+
+  const resultCode = String(
+    result.result ||
+    result.status ||
+    ""
+  ).trim().toUpperCase();
+
+  const serverMessage =
+    result.message ||
+    result.Message ||
+    "";
+
+  // Only the explicit SUCCESS result is a successful check-in.
+  if (resultCode !== "SUCCESS") {
+
+    if (resultCode === "DUPLICATE") {
+
+      showScanResult(
+        "warning",
+        "ALREADY CHECKED IN",
+        [
+          serverMessage ||
+          "Attendance for this participant has already been recorded."
+        ]
+      );
+
+    } else if (resultCode === "INVALID") {
+
+      showScanResult(
+        "error",
+        "INVALID TICKET",
+        [
+          serverMessage ||
+          "This ticket could not be verified. Check that it is a valid participant ticket."
+        ]
+      );
+
+    } else if (resultCode === "DENIED") {
+
+      showScanResult(
+        "error",
+        "SCAN DENIED",
+        [
+          serverMessage ||
+          "This scanner is not authorised to record this attendance."
+        ]
+      );
+
+    } else {
+
+      showScanResult(
+        "error",
+        "SCAN REJECTED",
+        [
+          serverMessage ||
+          "The server did not confirm a successful check-in."
+        ]
+      );
+
+    }
+
+    setCameraStatus(
+      "Ready for the next participant."
+    );
+
+    return;
+  }
 
   const participant =
     result.participantName ||
@@ -1206,11 +1351,13 @@ function handleScanSuccess(result) {
     "";
 
   const slot =
-    result.slotNumber ||
-    result.SlotNumber ||
-    result.slotLabel ||
-    result.SlotLabel ||
-    "";
+    result.slotNumber !== undefined
+      ? result.slotNumber
+      : result.SlotNumber !== undefined
+        ? result.SlotNumber
+        : result.slotLabel ||
+          result.SlotLabel ||
+          "";
 
   const details = [
     "Participant: " + participant
@@ -1250,32 +1397,36 @@ function handleScanSuccess(result) {
 
 async function logoutScanner() {
 
+  const tokenToRevoke = scannerToken;
+
   if (cameraRunning) {
     await stopCamera();
   }
 
   try {
 
-    if (scannerToken) {
+    if (tokenToRevoke) {
 
       await callScannerApi(
         "scanner.logout",
         {
-          scannerToken: scannerToken
+          scannerToken: tokenToRevoke
         }
       );
 
     }
 
   } catch (error) {
-    // Local credentials are cleared even if network logout fails.
+    // Clear local credentials even if the network request fails.
   }
 
   scannerToken = "";
   scannerUser = null;
   assignedEvents = [];
 
-  sessionStorage.removeItem("IDOS_SCANNER_SESSION_TOKEN");
+  sessionStorage.removeItem(
+    "IDOS_SCANNER_SESSION_TOKEN"
+  );
 
   element("scannerApplication").classList.add("hidden");
   element("logoutButton").classList.add("hidden");
@@ -1287,6 +1438,13 @@ async function logoutScanner() {
 
   element("operatorName").textContent = "Scanner";
   element("operatorRole").textContent = "Not connected";
+
+  element("eventSelect").innerHTML =
+    '<option value="">Select an event</option>';
+
+  element("eventInfo").classList.add("hidden");
+
+  hideScanResult();
 
 }
 
