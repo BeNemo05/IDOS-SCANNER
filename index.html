@@ -303,7 +303,6 @@ function initializeSessionHandoff() {
     IDOS_SESSION_TOKEN = data.token.trim();
     sessionStorage.setItem("IDOS_SESSION_TOKEN", IDOS_SESSION_TOKEN);
 
-    window.removeEventListener("message", arguments.callee);
     initializeScanner();
   });
 
