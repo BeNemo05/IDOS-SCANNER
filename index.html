@@ -279,72 +279,49 @@ let attendanceRequestCounter = 0;
    ========================================================= */
 
 function initializeSessionHandoff() {
-  const savedToken = sessionStorage.getItem("IDOS_SESSION_TOKEN");
-
-  if (savedToken) {
-    IDOS_SESSION_TOKEN = savedToken;
-    initializeScanner();
-    return;
-  }
-
   window.addEventListener("message", function(event) {
-    if (event.source !== window.opener) return;
+
+    if (event.source !== window.parent) return;
 
     const data = event.data;
 
     if (
       !data ||
-      data.channel !== LAUNCH_CHANNEL ||
+      data.channel !== BRIDGE_CHANNEL ||
       data.action !== "SESSION_HANDOFF" ||
       typeof data.token !== "string" ||
       !data.token.trim()
     ) return;
 
     IDOS_SESSION_TOKEN = data.token.trim();
-    sessionStorage.setItem("IDOS_SESSION_TOKEN", IDOS_SESSION_TOKEN);
 
     initializeScanner();
   });
 
-  if (window.opener) {
-    window.opener.postMessage({
-      channel: LAUNCH_CHANNEL,
-      action: "SCANNER_READY"
-    }, "*");
-  } else {
-    showLoadingError(
-      "No IDOS session was transferred. Please launch the scanner from your authenticated IDOS Dashboard."
-    );
-  }
+  window.parent.postMessage({
+    channel: BRIDGE_CHANNEL,
+    action: "SCANNER_READY"
+  }, "*");
 }
 
 /* =========================================================
-   BRIDGE COMMUNICATION
+   BRIDGE COMMUNICATION — APPS SCRIPT PARENT
    ========================================================= */
 
 function initializeBridge() {
-  const frame = document.getElementById("bridgeFrame");
-
-  frame.src = BRIDGE_URL;
-
-  frame.addEventListener("load", function() {
-    sendBridgePing();
-  });
 
   window.addEventListener("message", function(event) {
-    if (event.source !== frame.contentWindow) return;
+
+    if (event.source !== window.parent) return;
 
     const data = event.data;
 
     if (!data || data.channel !== BRIDGE_CHANNEL) return;
 
-    if (data.action === "IDOS_BRIDGE_READY") {
-      bridgeReady = true;
-      return;
-    }
-
     if (data.action === "IDOS_API_RESPONSE") {
+
       const pending = bridgeRequests[data.requestId];
+
       if (!pending) return;
 
       clearTimeout(pending.timeout);
@@ -353,28 +330,18 @@ function initializeBridge() {
       if (data.success) {
         pending.resolve(data.data);
       } else {
-        pending.reject(new Error(data.message || "Apps Script request failed."));
+        pending.reject(
+          new Error(data.message || "Apps Script request failed.")
+        );
       }
     }
   });
-
-  setInterval(function() {
-    if (!bridgeReady) sendBridgePing();
-  }, 1500);
-}
-
-function sendBridgePing() {
-  const frame = document.getElementById("bridgeFrame");
-  if (!frame.contentWindow) return;
-
-  frame.contentWindow.postMessage({
-    channel: BRIDGE_CHANNEL,
-    action: "IDOS_BRIDGE_PING"
-  }, "*");
 }
 
 function apiCall(method, args) {
+
   return new Promise(function(resolve, reject) {
+
     const allowedMethods = [
       "validateIDOSSession",
       "getIDOSScannerEvents",
@@ -388,11 +355,12 @@ function apiCall(method, args) {
       return;
     }
 
-    const requestId = "IDOS_" + (++bridgeRequestCounter) + "_" + Date.now();
+    const requestId =
+      "IDOS_" + (++bridgeRequestCounter) + "_" + Date.now();
 
     const timeout = setTimeout(function() {
       delete bridgeRequests[requestId];
-      reject(new Error("Apps Script request timed out. Please try again."));
+      reject(new Error("Apps Script request timed out."));
     }, 45000);
 
     bridgeRequests[requestId] = {
@@ -401,28 +369,17 @@ function apiCall(method, args) {
       timeout: timeout
     };
 
-    const send = function() {
-      if (!bridgeReady) {
-        setTimeout(send, 250);
-        return;
-      }
+    window.parent.postMessage({
+      channel: BRIDGE_CHANNEL,
+      action: "IDOS_API_REQUEST",
+      requestId: requestId,
+      method: method,
+      args: args || []
+    }, "*");
 
-      const frame = document.getElementById("bridgeFrame");
-
-      frame.contentWindow.postMessage({
-        channel: BRIDGE_CHANNEL,
-        action: "IDOS_API_REQUEST",
-        requestId: requestId,
-        method: method,
-        args: args || []
-      }, "*");
-    };
-
-    send();
   });
 }
-
-/* =========================================================
+  /* =========================================================
    COMMON HELPERS
    ========================================================= */
 
