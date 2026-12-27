@@ -11,9 +11,7 @@
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
   <style>
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -22,9 +20,7 @@
       color: #172033;
     }
 
-    button, select {
-      font: inherit;
-    }
+    button, select { font: inherit; }
 
     .topbar {
       background: #101c33;
@@ -104,9 +100,7 @@
       line-height: 1.6;
     }
 
-    .field {
-      margin-top: 20px;
-    }
+    .field { margin-top: 20px; }
 
     .field label {
       display: block;
@@ -136,9 +130,7 @@
       line-height: 1.6;
     }
 
-    .camera-panel {
-      text-align: center;
-    }
+    .camera-panel { text-align: center; }
 
     #reader {
       width: 100%;
@@ -148,9 +140,7 @@
       border-radius: 12px;
     }
 
-    #reader video {
-      border-radius: 10px;
-    }
+    #reader video { border-radius: 10px; }
 
     #reader__dashboard_section_csr button {
       border: 0;
@@ -229,13 +219,9 @@
       margin-bottom: 8px;
     }
 
-    .result-details {
-      font-size: 13px;
-    }
+    .result-details { font-size: 13px; }
 
-    .result-details div {
-      margin-top: 5px;
-    }
+    .result-details div { margin-top: 5px; }
 
     .status-line {
       margin-top: 14px;
@@ -264,9 +250,7 @@
       color: #8a5a08;
     }
 
-    .hidden {
-      display: none !important;
-    }
+    .hidden { display: none !important; }
 
     .footer {
       text-align: center;
@@ -276,141 +260,121 @@
     }
 
     @media(max-width:600px) {
-      .topbar {
-        padding: 15px 4%;
-      }
-
-      .brand {
-        font-size: 16px;
-      }
-
-      .operator {
-        display: none;
-      }
-
+      .topbar { padding: 15px 4%; }
+      .brand { font-size: 16px; }
+      .operator { display: none; }
       .container {
         width: 94%;
         margin: 18px auto;
       }
-
-      .panel {
-        padding: 18px;
-      }
+      .panel { padding: 18px; }
     }
   </style>
 </head>
 
 <body>
 
-  <header class="topbar">
+<header class="topbar">
+  <div class="brand">
+    IDOS 2.0
+    <small>DIGITAL OPERATIONS SYSTEM · SCANNER</small>
+  </div>
 
-    <div class="brand">
-      IDOS 2.0
-      <small>DIGITAL OPERATIONS SYSTEM · SCANNER</small>
+  <div class="top-actions">
+    <div class="operator">
+      <strong id="operatorName">Scanner</strong>
+      <span id="operatorRole">Not connected</span>
     </div>
 
-    <div class="top-actions">
+    <button
+      id="logoutButton"
+      class="logout hidden"
+      onclick="logoutScanner()"
+    >
+      Sign out
+    </button>
+  </div>
+</header>
 
-      <div class="operator">
-        <strong id="operatorName">Scanner</strong>
-        <span id="operatorRole">Not connected</span>
+
+<main class="container">
+
+  <div id="initialNotice" class="notice">
+    <strong>Waiting for IDOS authentication...</strong>
+    <br>
+    Open this scanner using the Scanner module in your IDOS dashboard.
+  </div>
+
+
+  <section id="scannerApplication" class="hidden">
+
+    <div class="panel">
+      <h1 class="heading">Attendance Scanner</h1>
+
+      <p class="subheading">
+        Scan individual participant QR tickets to record
+        attendance for your assigned festival events.
+      </p>
+
+      <div class="field">
+        <label for="eventSelect">SELECT EVENT</label>
+
+        <select id="eventSelect" onchange="onEventChange()">
+          <option value="">Loading assigned events...</option>
+        </select>
       </div>
+
+      <div id="eventInfo" class="event-info hidden"></div>
+    </div>
+
+
+    <div class="panel camera-panel">
+
+      <h2 class="heading">QR Code Scanner</h2>
+
+      <p class="subheading">
+        Allow camera access and position the participant's
+        QR ticket inside the scanning frame.
+      </p>
+
+      <div id="reader"></div>
 
       <button
-        id="logoutButton"
-        class="logout hidden"
-        onclick="logoutScanner()"
+        id="startButton"
+        class="primary-button"
+        onclick="startCamera()"
+        disabled
       >
-        Sign out
+        Start Camera
       </button>
 
-    </div>
+      <button
+        id="stopButton"
+        class="secondary-button hidden"
+        onclick="stopCamera()"
+      >
+        Stop Camera
+      </button>
 
-  </header>
-
-
-  <main class="container">
-
-    <div id="initialNotice" class="notice">
-      <strong>Waiting for IDOS authentication...</strong>
-      <br>
-      Open this scanner using the Scanner module in your IDOS dashboard.
-    </div>
-
-
-    <section id="scannerApplication" class="hidden">
-
-      <div class="panel">
-
-        <h1 class="heading">Attendance Scanner</h1>
-
-        <p class="subheading">
-          Scan individual participant QR tickets to record
-          attendance for your assigned festival events.
-        </p>
-
-        <div class="field">
-
-          <label for="eventSelect">SELECT EVENT</label>
-
-          <select id="eventSelect" onchange="onEventChange()">
-            <option value="">Loading assigned events...</option>
-          </select>
-
-        </div>
-
-        <div id="eventInfo" class="event-info hidden"></div>
-
+      <div id="cameraStatus" class="status-line">
+        Select an event before starting the camera.
       </div>
 
+      <div id="scanResult" class="scan-result"></div>
 
-      <div class="panel camera-panel">
+    </div>
 
-        <h2 class="heading">QR Code Scanner</h2>
-
-        <p class="subheading">
-          Allow camera access and position the participant's
-          QR ticket inside the scanning frame.
-        </p>
-
-        <div id="reader"></div>
-
-        <button
-          id="startButton"
-          class="primary-button"
-          onclick="startCamera()"
-          disabled
-        >
-          Start Camera
-        </button>
-
-        <button
-          id="stopButton"
-          class="secondary-button hidden"
-          onclick="stopCamera()"
-        >
-          Stop Camera
-        </button>
-
-        <div id="cameraStatus" class="status-line">
-          Select an event before starting the camera.
-        </div>
-
-        <div id="scanResult" class="scan-result"></div>
-
-      </div>
-
-    </section>
+  </section>
 
 
-    <div id="fatalNotice" class="notice error hidden"></div>
+  <div id="fatalNotice" class="notice error hidden"></div>
 
-  </main>
+</main>
 
 
-  <footer class="footer">
-    DIGITAL OPERATIONS SYSTEM · IDOS 2.0
-  </footer>
+<footer class="footer">
+  DIGITAL OPERATIONS SYSTEM · IDOS 2.0
+</footer>
 
 
 <script>
@@ -459,13 +423,11 @@ function element(id) {
 
 
 function showNotice(message, type) {
-
   const box = element("fatalNotice");
 
   box.textContent = message;
   box.className = "notice " + (type || "");
   box.classList.remove("hidden");
-
 }
 
 
@@ -480,7 +442,6 @@ function setCameraStatus(message) {
 
 
 function showScanResult(type, title, details) {
-
   const box = element("scanResult");
 
   box.className = "scan-result " + type;
@@ -494,11 +455,9 @@ function showScanResult(type, title, details) {
   const detailsBox = box.querySelector(".result-details");
 
   (details || []).forEach(function(item) {
-
     const row = document.createElement("div");
     row.textContent = item;
     detailsBox.appendChild(row);
-
   });
 
   box.style.display = "block";
@@ -506,7 +465,6 @@ function showScanResult(type, title, details) {
 
 
 function hideScanResult() {
-
   const box = element("scanResult");
 
   box.style.display = "none";
@@ -519,9 +477,7 @@ function hideScanResult() {
    ============================================================ */
 
 function isAllowedDashboardOrigin(origin) {
-
   try {
-
     const url = new URL(origin);
 
     if (url.protocol !== "https:") {
@@ -538,39 +494,32 @@ function isAllowedDashboardOrigin(origin) {
   } catch (error) {
     return false;
   }
-
 }
 
 
 function announceReady() {
-
   if (!window.opener || launchReceived) {
     return;
   }
 
   try {
-
     window.opener.postMessage(
       { type: "IDOS_SCANNER_READY" },
       "*"
     );
-
   } catch (error) {
     // Dashboard may not be available.
   }
-
 }
 
 
 const readyInterval = setInterval(function() {
-
   if (launchReceived || !window.opener) {
     clearInterval(readyInterval);
     return;
   }
 
   announceReady();
-
 }, 800);
 
 
@@ -600,7 +549,10 @@ window.addEventListener("message", async function(event) {
   ).trim();
 
   if (!launchToken) {
-    showNotice("The dashboard sent an invalid launch token.", "error");
+    showNotice(
+      "The dashboard sent an invalid launch token.",
+      "error"
+    );
     return;
   }
 
@@ -608,7 +560,6 @@ window.addEventListener("message", async function(event) {
   clearInterval(readyInterval);
 
   await exchangeLaunchToken(launchToken);
-
 });
 
 
@@ -637,21 +588,20 @@ async function callScannerApi(action, payload) {
   try {
     result = await response.json();
   } catch (error) {
-    throw new Error("The scanner server returned an invalid response.");
+    throw new Error(
+      "The scanner server returned an invalid response."
+    );
   }
 
   if (!response.ok || !result || result.success !== true) {
-
     throw new Error(
       result && result.message
         ? result.message
         : "Scanner server request failed."
     );
-
   }
 
   return result.data;
-
 }
 
 
@@ -663,7 +613,6 @@ function normaliseScannerUser(source) {
 
   source = source || {};
 
-  // Launch exchange may return identity inside "operator".
   const operator =
     source.operator ||
     source.user ||
@@ -703,7 +652,6 @@ function normaliseScannerUser(source) {
       "SCANNER"
 
   };
-
 }
 
 
@@ -727,7 +675,9 @@ async function exchangeLaunchToken(launchToken) {
     );
 
     if (!result || !result.scannerToken) {
-      throw new Error("Scanner session was not returned by the server.");
+      throw new Error(
+        "Scanner session was not returned by the server."
+      );
     }
 
     scannerToken = result.scannerToken;
@@ -743,7 +693,9 @@ async function exchangeLaunchToken(launchToken) {
 
     scannerToken = "";
 
-    sessionStorage.removeItem("IDOS_SCANNER_SESSION_TOKEN");
+    sessionStorage.removeItem(
+      "IDOS_SCANNER_SESSION_TOKEN"
+    );
 
     element("initialNotice").classList.remove("hidden");
 
@@ -751,9 +703,7 @@ async function exchangeLaunchToken(launchToken) {
       error.message || "Unable to authenticate scanner.",
       "error"
     );
-
   }
-
 }
 
 
@@ -792,15 +742,15 @@ async function restoreScannerSession() {
 
     scannerToken = "";
 
-    sessionStorage.removeItem("IDOS_SCANNER_SESSION_TOKEN");
+    sessionStorage.removeItem(
+      "IDOS_SCANNER_SESSION_TOKEN"
+    );
 
     element("initialNotice").classList.remove("hidden");
 
     element("initialNotice").textContent =
       "Scanner session expired. Reopen the scanner from your IDOS dashboard.";
-
   }
-
 }
 
 
@@ -825,7 +775,6 @@ async function initialiseScanner(user) {
     scannerUser.role;
 
   await loadAssignedEvents();
-
 }
 
 
@@ -890,7 +839,6 @@ async function loadAssignedEvents() {
       select.appendChild(
         new Option(eventName || "Untitled event", eventId)
       );
-
     });
 
     if (select.options.length <= 1) {
@@ -913,11 +861,8 @@ async function loadAssignedEvents() {
       '<option value="">Unable to load events</option>';
 
     setCameraStatus(error.message);
-
     showNotice(error.message, "error");
-
   }
-
 }
 
 
@@ -927,7 +872,6 @@ async function loadAssignedEvents() {
 
 async function onEventChange() {
 
-  // Prevent a camera session from continuing across event changes.
   if (cameraRunning) {
     await stopCamera();
   }
@@ -942,16 +886,16 @@ async function onEventChange() {
 
     info.classList.add("hidden");
 
-    setCameraStatus("Select an event before starting the camera.");
+    setCameraStatus(
+      "Select an event before starting the camera."
+    );
 
     return;
   }
 
   const event = assignedEvents.find(function(item) {
-
     return String(item.EventID || item.eventId) ===
       String(eventId);
-
   });
 
   if (event) {
@@ -971,7 +915,6 @@ async function onEventChange() {
       : name;
 
     info.classList.remove("hidden");
-
   }
 
   hideScanResult();
@@ -979,7 +922,6 @@ async function onEventChange() {
   setCameraStatus(
     "Event selected. You can now start the camera."
   );
-
 }
 
 
@@ -990,7 +932,10 @@ async function onEventChange() {
 async function startCamera() {
 
   if (!scannerToken) {
-    showNotice("Scanner session is not authenticated.", "error");
+    showNotice(
+      "Scanner session is not authenticated.",
+      "error"
+    );
     return;
   }
 
@@ -1031,7 +976,9 @@ async function startCamera() {
     const cameras = await Html5Qrcode.getCameras();
 
     if (!cameras || !cameras.length) {
-      throw new Error("No camera was detected on this device.");
+      throw new Error(
+        "No camera was detected on this device."
+      );
     }
 
     const preferredCamera =
@@ -1054,7 +1001,6 @@ async function startCamera() {
             width: size,
             height: size
           };
-
         },
 
         aspectRatio: 1.0
@@ -1091,9 +1037,7 @@ async function startCamera() {
       "Unable to access camera. Check browser permissions.",
       "error"
     );
-
   }
-
 }
 
 
@@ -1123,9 +1067,7 @@ async function stopCamera() {
       "Unable to stop camera: " + error.message,
       "error"
     );
-
   }
-
 }
 
 
@@ -1137,11 +1079,8 @@ function extractTicketToken(decodedText) {
 
   const value = String(decodedText || "").trim();
 
-  if (!value) {
-    return "";
-  }
+  if (!value) return "";
 
-  // Support QR codes containing a ticket URL.
   try {
 
     const url = new URL(value);
@@ -1157,7 +1096,6 @@ function extractTicketToken(decodedText) {
     // Not a URL; continue.
   }
 
-  // Support JSON QR payloads.
   if (value.charAt(0) === "{") {
 
     try {
@@ -1176,12 +1114,9 @@ function extractTicketToken(decodedText) {
     } catch (error) {
       // Not valid JSON; continue as raw token.
     }
-
   }
 
-  // Support raw individual ticket tokens.
   return value;
-
 }
 
 
@@ -1209,6 +1144,31 @@ async function onQrDecoded(decodedText) {
 
   if (!ticketToken) return;
 
+  /*
+   * Capture the selected event at the moment of scanning.
+   * This exact ID is sent to the backend and independently
+   * checked by ScannerService.gs against the ticket's event.
+   */
+
+  const selectedEventId = String(
+    element("eventSelect").value || ""
+  ).trim();
+
+  if (!selectedEventId) {
+
+    showScanResult(
+      "error",
+      "EVENT NOT SELECTED",
+      ["Select an event before scanning participant tickets."]
+    );
+
+    setCameraStatus(
+      "Select an event before scanning."
+    );
+
+    return;
+  }
+
   scanInProgress = true;
 
   setCameraStatus("Verifying participant ticket...");
@@ -1220,7 +1180,10 @@ async function onQrDecoded(decodedText) {
       {
         scannerToken: scannerToken,
         ticketToken: ticketToken,
-        scannerDevice: IDOS_SCANNER_CONFIG.SCANNER_DEVICE
+        scannerDevice: IDOS_SCANNER_CONFIG.SCANNER_DEVICE,
+
+        // Required server-side event validation.
+        selectedEventId: selectedEventId
       }
     );
 
@@ -1251,15 +1214,10 @@ async function onQrDecoded(decodedText) {
     if (cameraRunning && html5QrCode) {
 
       setTimeout(function() {
-
         lastScannedText = "";
-
       }, 1200);
-
     }
-
   }
-
 }
 
 
@@ -1282,7 +1240,6 @@ function handleScanResult(result) {
     result.Message ||
     "";
 
-  // Only the explicit SUCCESS result is a successful check-in.
   if (resultCode !== "SUCCESS") {
 
     if (resultCode === "DUPLICATE") {
@@ -1328,7 +1285,6 @@ function handleScanResult(result) {
           "The server did not confirm a successful check-in."
         ]
       );
-
     }
 
     setCameraStatus(
@@ -1387,7 +1343,6 @@ function handleScanResult(result) {
   setCameraStatus(
     "Attendance recorded. Ready for the next participant."
   );
-
 }
 
 
@@ -1413,7 +1368,6 @@ async function logoutScanner() {
           scannerToken: tokenToRevoke
         }
       );
-
     }
 
   } catch (error) {
@@ -1445,7 +1399,6 @@ async function logoutScanner() {
   element("eventInfo").classList.add("hidden");
 
   hideScanResult();
-
 }
 
 
