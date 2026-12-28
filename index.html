@@ -651,7 +651,6 @@ function normaliseScannerUser(source) {
    LOGIN
    ============================================================ */
 
-
 async function loginScanner(event) {
 
   if (event) event.preventDefault();
@@ -663,13 +662,14 @@ async function loginScanner(event) {
     .trim()
     .toUpperCase();
 
-  const operatorEmail = element("operatorIdInput").value
+  const operatorEmail = element("operatorIdInput")
+    .value
     .trim()
     .toLowerCase();
 
   const pin = element("pinInput").value.trim();
 
-  // Validate the actual variable containing the operator email.
+  // Validate all three fields.
   if (!festId || !operatorEmail || !pin) {
     showLoginError("Please complete all login fields.");
     return;
@@ -743,8 +743,6 @@ async function loginScanner(event) {
     button.textContent = "Sign In to Scanner";
   }
 }
-
-
 
 /* ============================================================
    RESTORE / VALIDATE EXISTING SESSION
