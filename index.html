@@ -1222,33 +1222,6 @@ async function onQrDecoded(decodedText) {
   lastScannedAt = now;
 
   const ticketToken = extractTicketToken(decodedText);
-
-  // TEMPORARY IDOS TOKEN DIAGNOSTIC
-let qrInfo = {
-  isUrl: false,
-  queryKeys: [],
-  extractedLength: ticketToken.length,
-  extractedLooksLikeUrl: /^https?:\/\//i.test(ticketToken)
-};
-
-try {
-  const parsedUrl = new URL(String(decodedText).trim());
-
-  qrInfo.isUrl = true;
-  qrInfo.queryKeys = Array.from(
-    parsedUrl.searchParams.keys()
-  );
-
-} catch (error) {
-  // QR content is not a standard URL.
-}
-
-console.info("IDOS TOKEN DIAGNOSTIC", {
-  build: "TOKEN-DIAG-01",
-  qrInfo: qrInfo,
-  tokenExtracted: Boolean(ticketToken),
-  selectedEventPresent: Boolean(selectedEventId)
-});
   
   if (!ticketToken) return;
 
