@@ -5,7 +5,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101c33">
-
   <title>IDOS 2.0 | Scanner</title>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -20,7 +19,7 @@
       color: #172033;
     }
 
-    button, select { font: inherit; }
+    button, select, input { font: inherit; }
 
     .topbar {
       background: #101c33;
@@ -110,7 +109,7 @@
       color: #475569;
     }
 
-    select {
+    input, select {
       width: 100%;
       padding: 13px;
       border: 1px solid #d9e0eb;
@@ -118,6 +117,11 @@
       background: white;
       color: #172033;
       outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: #244fe0;
+      box-shadow: 0 0 0 3px rgba(36,79,224,.10);
     }
 
     .event-info {
@@ -220,7 +224,6 @@
     }
 
     .result-details { font-size: 13px; }
-
     .result-details div { margin-top: 5px; }
 
     .status-line {
@@ -249,6 +252,21 @@
       background: #fff7e8;
       color: #8a5a08;
     }
+
+    .login-error {
+      margin-top: 15px;
+      padding: 12px;
+      border-radius: 8px;
+      background: #fff0f0;
+      color: #a32626;
+      font-size: 13px;
+      line-height: 1.5;
+      display: none;
+    }
+
+    .login-error.visible { display: block; }
+
+    .login-button { margin-top: 24px; }
 
     .hidden { display: none !important; }
 
@@ -296,15 +314,74 @@
   </div>
 </header>
 
-
 <main class="container">
 
-  <div id="initialNotice" class="notice">
-    <strong>Waiting for IDOS authentication...</strong>
-    <br>
-    Open this scanner using the Scanner module in your IDOS dashboard.
-  </div>
+  <!-- STANDALONE LOGIN -->
 
+  <section id="loginApplication" class="panel">
+    <h1 class="heading">Scanner Login</h1>
+
+    <p class="subheading">
+      Sign in using your festival operator credentials.
+      No IDOS dashboard login is required.
+    </p>
+
+    <form id="loginForm" onsubmit="loginScanner(event)">
+
+      <div class="field">
+        <label for="festIdInput">FEST ID</label>
+        <input
+          id="festIdInput"
+          type="text"
+          placeholder="Example: INV2026"
+          autocomplete="off"
+          autocapitalize="characters"
+          maxlength="20"
+          required
+        >
+      </div>
+
+      <div class="field">
+        <label for="operatorIdInput">OPERATOR ID</label>
+        <input
+          id="operatorIdInput"
+          type="text"
+          placeholder="Enter your Operator ID"
+          autocomplete="username"
+          maxlength="100"
+          required
+        >
+      </div>
+
+      <div class="field">
+        <label for="pinInput">SIX-DIGIT PIN</label>
+        <input
+          id="pinInput"
+          type="password"
+          placeholder="Enter your six-digit PIN"
+          inputmode="numeric"
+          autocomplete="current-password"
+          maxlength="6"
+          pattern="[0-9]{6}"
+          required
+        >
+      </div>
+
+      <button
+        id="loginButton"
+        class="primary-button login-button"
+        type="submit"
+      >
+        Sign In to Scanner
+      </button>
+
+      <div id="loginError" class="login-error"></div>
+
+    </form>
+  </section>
+
+
+  <!-- SCANNER APPLICATION -->
 
   <section id="scannerApplication" class="hidden">
 
@@ -326,7 +403,6 @@
 
       <div id="eventInfo" class="event-info hidden"></div>
     </div>
-
 
     <div class="panel camera-panel">
 
@@ -366,11 +442,9 @@
 
   </section>
 
-
   <div id="fatalNotice" class="notice error hidden"></div>
 
 </main>
-
 
 <footer class="footer">
   DIGITAL OPERATIONS SYSTEM · IDOS 2.0
@@ -384,16 +458,9 @@
    ============================================================ */
 
 const IDOS_SCANNER_CONFIG = Object.freeze({
-
   WORKER_URL: "https://idos-api.naeembadagi2.workers.dev/",
-
   SCANNER_DEVICE: "IDOS-GITHUB-SCANNER",
-
-  DASHBOARD_ORIGINS: [
-    "https://script.google.com",
-    "https://script.googleusercontent.com"
-  ]
-
+  SESSION_STORAGE_KEY: "IDOS_SCANNER_SESSION_TOKEN"
 });
 
 
@@ -410,7 +477,6 @@ let cameraRunning = false;
 let scanInProgress = false;
 let lastScannedText = "";
 let lastScannedAt = 0;
-let launchReceived = false;
 
 
 /* ============================================================
@@ -433,6 +499,20 @@ function showNotice(message, type) {
 
 function hideNotice() {
   element("fatalNotice").classList.add("hidden");
+}
+
+
+function showLoginError(message) {
+  const box = element("loginError");
+  box.textContent = message;
+  box.classList.add("visible");
+}
+
+
+function hideLoginError() {
+  const box = element("loginError");
+  box.textContent = "";
+  box.classList.remove("visible");
 }
 
 
@@ -466,105 +546,16 @@ function showScanResult(type, title, details) {
 
 function hideScanResult() {
   const box = element("scanResult");
-
   box.style.display = "none";
   box.className = "scan-result";
 }
 
 
 /* ============================================================
-   SECURE DASHBOARD HANDSHAKE
-   ============================================================ */
-
-function isAllowedDashboardOrigin(origin) {
-  try {
-    const url = new URL(origin);
-
-    if (url.protocol !== "https:") {
-      return false;
-    }
-
-    const hostname = url.hostname.toLowerCase();
-
-    return (
-      IDOS_SCANNER_CONFIG.DASHBOARD_ORIGINS.includes(origin) ||
-      hostname.endsWith(".googleusercontent.com")
-    );
-
-  } catch (error) {
-    return false;
-  }
-}
-
-
-function announceReady() {
-  if (!window.opener || launchReceived) {
-    return;
-  }
-
-  try {
-    window.opener.postMessage(
-      { type: "IDOS_SCANNER_READY" },
-      "*"
-    );
-  } catch (error) {
-    // Dashboard may not be available.
-  }
-}
-
-
-const readyInterval = setInterval(function() {
-  if (launchReceived || !window.opener) {
-    clearInterval(readyInterval);
-    return;
-  }
-
-  announceReady();
-}, 800);
-
-
-window.addEventListener("message", async function(event) {
-
-  if (event.source !== window.opener) {
-    return;
-  }
-
-  if (!isAllowedDashboardOrigin(event.origin)) {
-    return;
-  }
-
-  if (
-    !event.data ||
-    event.data.type !== "IDOS_SCANNER_LAUNCH"
-  ) {
-    return;
-  }
-
-  if (launchReceived) {
-    return;
-  }
-
-  const launchToken = String(
-    event.data.launchToken || ""
-  ).trim();
-
-  if (!launchToken) {
-    showNotice(
-      "The dashboard sent an invalid launch token.",
-      "error"
-    );
-    return;
-  }
-
-  launchReceived = true;
-  clearInterval(readyInterval);
-
-  await exchangeLaunchToken(launchToken);
-});
-
-
-/* ============================================================
    API COMMUNICATION
+
+   The browser communicates only with the Cloudflare Worker.
+   The Worker handles shared-secret authentication.
    ============================================================ */
 
 async function callScannerApi(action, payload) {
@@ -617,15 +608,17 @@ function normaliseScannerUser(source) {
     source.operator ||
     source.user ||
     source.scannerUser ||
+    source.auth ||
     source;
 
   return {
-
     userId:
       operator.userId ||
       operator.UserID ||
+      operator.OperatorID ||
       source.userId ||
       source.UserID ||
+      source.OperatorID ||
       "",
 
     fullName:
@@ -650,42 +643,77 @@ function normaliseScannerUser(source) {
       source.role ||
       source.Role ||
       "SCANNER"
-
   };
 }
 
 
 /* ============================================================
-   LAUNCH TOKEN EXCHANGE
+   LOGIN
    ============================================================ */
 
-async function exchangeLaunchToken(launchToken) {
+async function loginScanner(event) {
 
-  element("initialNotice").textContent =
-    "Authenticating scanner with IDOS...";
+  if (event) event.preventDefault();
+
+  hideLoginError();
+  hideNotice();
+
+  const festId = element("festIdInput").value
+    .trim()
+    .toUpperCase();
+
+  const operatorId = element("operatorIdInput").value
+    .trim();
+
+  const pin = element("pinInput").value.trim();
+
+  if (!festId || !operatorId || !pin) {
+    showLoginError("Please complete all login fields.");
+    return;
+  }
+
+  if (!/^[A-Z0-9]{4,20}$/.test(festId)) {
+    showLoginError("Enter a valid Fest ID.");
+    return;
+  }
+
+  if (!/^[0-9]{6}$/.test(pin)) {
+    showLoginError("PIN must contain exactly six digits.");
+    return;
+  }
+
+  const button = element("loginButton");
+
+  button.disabled = true;
+  button.textContent = "Authenticating...";
 
   try {
 
     const result = await callScannerApi(
-      "scanner.exchangeLaunchToken",
+      "scanner.login",
       {
-        launchToken: launchToken,
+        festId: festId,
+        operatorId: operatorId,
+        pin: pin,
         deviceInfo: navigator.userAgent
       }
     );
 
     if (!result || !result.scannerToken) {
       throw new Error(
-        "Scanner session was not returned by the server."
+        "The server did not return a scanner session."
       );
     }
 
     scannerToken = result.scannerToken;
 
     sessionStorage.setItem(
-      "IDOS_SCANNER_SESSION_TOKEN",
+      IDOS_SCANNER_CONFIG.SESSION_STORAGE_KEY,
       scannerToken
     );
+
+    // Never retain the PIN after authentication.
+    element("pinInput").value = "";
 
     await initialiseScanner(result);
 
@@ -694,34 +722,44 @@ async function exchangeLaunchToken(launchToken) {
     scannerToken = "";
 
     sessionStorage.removeItem(
-      "IDOS_SCANNER_SESSION_TOKEN"
+      IDOS_SCANNER_CONFIG.SESSION_STORAGE_KEY
     );
 
-    element("initialNotice").classList.remove("hidden");
-
-    showNotice(
-      error.message || "Unable to authenticate scanner.",
-      "error"
+    showLoginError(
+      error.message || "Unable to sign in."
     );
+
+    element("pinInput").value = "";
+    element("pinInput").focus();
+
+  } finally {
+
+    button.disabled = false;
+    button.textContent = "Sign In to Scanner";
   }
 }
 
 
 /* ============================================================
-   RESTORE / VALIDATE SCANNER SESSION
+   RESTORE / VALIDATE EXISTING SESSION
    ============================================================ */
 
 async function restoreScannerSession() {
 
-  if (scannerToken) return;
-
   const savedToken = sessionStorage.getItem(
-    "IDOS_SCANNER_SESSION_TOKEN"
+    IDOS_SCANNER_CONFIG.SESSION_STORAGE_KEY
   );
 
-  if (!savedToken) return;
+  if (!savedToken) {
+    showLoginApplication();
+    return;
+  }
 
   scannerToken = savedToken;
+
+  element("loginApplication").classList.add("hidden");
+
+  element("initialNotice");
 
   try {
 
@@ -732,8 +770,8 @@ async function restoreScannerSession() {
       }
     );
 
-    if (!result || result.valid !== true) {
-      throw new Error("Scanner session is invalid.");
+    if (!result || result.valid === false) {
+      throw new Error("Scanner session is invalid or expired.");
     }
 
     await initialiseScanner(result);
@@ -743,14 +781,26 @@ async function restoreScannerSession() {
     scannerToken = "";
 
     sessionStorage.removeItem(
-      "IDOS_SCANNER_SESSION_TOKEN"
+      IDOS_SCANNER_CONFIG.SESSION_STORAGE_KEY
     );
 
-    element("initialNotice").classList.remove("hidden");
+    showLoginApplication();
 
-    element("initialNotice").textContent =
-      "Scanner session expired. Reopen the scanner from your IDOS dashboard.";
+    showLoginError(
+      "Your scanner session has expired. Please sign in again."
+    );
   }
+}
+
+
+function showLoginApplication() {
+
+  element("loginApplication").classList.remove("hidden");
+  element("scannerApplication").classList.add("hidden");
+  element("logoutButton").classList.add("hidden");
+
+  element("operatorName").textContent = "Scanner";
+  element("operatorRole").textContent = "Not connected";
 }
 
 
@@ -758,15 +808,22 @@ async function restoreScannerSession() {
    INITIALISE APPLICATION
    ============================================================ */
 
-async function initialiseScanner(user) {
+async function initialiseScanner(source) {
 
-  scannerUser = normaliseScannerUser(user);
+  const identitySource =
+    source.operator ||
+    source.user ||
+    source.auth ||
+    source;
 
-  element("initialNotice").classList.add("hidden");
-  element("fatalNotice").classList.add("hidden");
+  scannerUser = normaliseScannerUser(identitySource);
 
+  element("loginApplication").classList.add("hidden");
   element("scannerApplication").classList.remove("hidden");
   element("logoutButton").classList.remove("hidden");
+
+  hideNotice();
+  hideLoginError();
 
   element("operatorName").textContent =
     scannerUser.fullName;
@@ -1144,12 +1201,6 @@ async function onQrDecoded(decodedText) {
 
   if (!ticketToken) return;
 
-  /*
-   * Capture the selected event at the moment of scanning.
-   * This exact ID is sent to the backend and independently
-   * checked by ScannerService.gs against the ticket's event.
-   */
-
   const selectedEventId = String(
     element("eventSelect").value || ""
   ).trim();
@@ -1181,8 +1232,6 @@ async function onQrDecoded(decodedText) {
         scannerToken: scannerToken,
         ticketToken: ticketToken,
         scannerDevice: IDOS_SCANNER_CONFIG.SCANNER_DEVICE,
-
-        // Required server-side event validation.
         selectedEventId: selectedEventId
       }
     );
@@ -1212,7 +1261,6 @@ async function onQrDecoded(decodedText) {
     scanInProgress = false;
 
     if (cameraRunning && html5QrCode) {
-
       setTimeout(function() {
         lastScannedText = "";
       }, 1200);
@@ -1371,7 +1419,7 @@ async function logoutScanner() {
     }
 
   } catch (error) {
-    // Clear local credentials even if the network request fails.
+    // Local credentials are cleared even if network logout fails.
   }
 
   scannerToken = "";
@@ -1379,16 +1427,11 @@ async function logoutScanner() {
   assignedEvents = [];
 
   sessionStorage.removeItem(
-    "IDOS_SCANNER_SESSION_TOKEN"
+    IDOS_SCANNER_CONFIG.SESSION_STORAGE_KEY
   );
 
   element("scannerApplication").classList.add("hidden");
   element("logoutButton").classList.add("hidden");
-
-  element("initialNotice").classList.remove("hidden");
-
-  element("initialNotice").textContent =
-    "You have signed out. Reopen the scanner from your IDOS dashboard.";
 
   element("operatorName").textContent = "Scanner";
   element("operatorRole").textContent = "Not connected";
@@ -1398,7 +1441,15 @@ async function logoutScanner() {
 
   element("eventInfo").classList.add("hidden");
 
+  element("startButton").disabled = true;
+  element("startButton").classList.remove("hidden");
+  element("stopButton").classList.add("hidden");
+
   hideScanResult();
+  hideNotice();
+
+  element("loginForm").reset();
+  showLoginApplication();
 }
 
 
@@ -1407,13 +1458,7 @@ async function logoutScanner() {
    ============================================================ */
 
 window.addEventListener("load", function() {
-
-  if (window.opener) {
-    announceReady();
-  }
-
   restoreScannerSession();
-
 });
 
 </script>
