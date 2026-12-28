@@ -651,6 +651,7 @@ function normaliseScannerUser(source) {
    LOGIN
    ============================================================ */
 
+
 async function loginScanner(event) {
 
   if (event) event.preventDefault();
@@ -662,20 +663,25 @@ async function loginScanner(event) {
     .trim()
     .toUpperCase();
 
-  const operatorEmail = element("operatorIdInput")
-  .value
-  .trim()
-  .toLowerCase();
+  const operatorEmail = element("operatorIdInput").value
+    .trim()
+    .toLowerCase();
 
   const pin = element("pinInput").value.trim();
 
-  if (!festId || !operatorId || !pin) {
+  // Validate the actual variable containing the operator email.
+  if (!festId || !operatorEmail || !pin) {
     showLoginError("Please complete all login fields.");
     return;
   }
 
   if (!/^[A-Z0-9]{4,20}$/.test(festId)) {
     showLoginError("Enter a valid Fest ID.");
+    return;
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(operatorEmail)) {
+    showLoginError("Enter a valid operator email address.");
     return;
   }
 
@@ -692,11 +698,11 @@ async function loginScanner(event) {
   try {
 
     const result = await callScannerApi("scanner.login", {
-  festId: festId,
-  operatorEmail: operatorEmail,
-  pin: pin,
-  deviceInfo: navigator.userAgent
-});
+      festId: festId,
+      operatorEmail: operatorEmail,
+      pin: pin,
+      deviceInfo: navigator.userAgent
+    });
 
     if (!result || !result.scannerToken) {
       throw new Error(
@@ -737,6 +743,7 @@ async function loginScanner(event) {
     button.textContent = "Sign In to Scanner";
   }
 }
+
 
 
 /* ============================================================
