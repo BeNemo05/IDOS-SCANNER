@@ -1136,49 +1136,69 @@ async function stopCamera() {
    QR TOKEN EXTRACTION
    ============================================================ */
 
-function extractTicketToken(decodedText) {
 
+function extractTicketToken(decodedText) {
   const value = String(decodedText || "").trim();
 
   if (!value) return "";
 
-  try {
+  /*
+   * 1. Extract token from verification URLs.
+   *
+   * Supports:
+   * ?verify=TOKEN
+   * ?token=TOKEN
+   * ?ticket=TOKEN
+   * ?ticketToken=TOKEN
+   */
 
+  try {
     const url = new URL(value);
 
     const token =
+      url.searchParams.get("verify") ||
       url.searchParams.get("token") ||
       url.searchParams.get("ticket") ||
       url.searchParams.get("ticketToken");
 
-    if (token) return token.trim();
+    if (token) {
+      return token.trim();
+    }
 
   } catch (error) {
-    // Not a URL; continue.
+    // Not a URL. Continue checking other formats.
   }
 
+  /*
+   * 2. Extract token from JSON QR payloads.
+   */
+
   if (value.charAt(0) === "{") {
-
     try {
-
       const parsed = JSON.parse(value);
 
       const token =
         parsed.ticketToken ||
         parsed.token ||
-        parsed.TicketToken;
+        parsed.TicketToken ||
+        parsed.verify;
 
       if (token) {
         return String(token).trim();
       }
 
     } catch (error) {
-      // Not valid JSON; continue as raw token.
+      // Not valid JSON. Continue as raw token.
     }
   }
 
+  /*
+   * 3. Support QR codes containing raw tokens.
+   */
+
   return value;
 }
+
 
 
 /* ============================================================
