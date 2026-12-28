@@ -287,6 +287,133 @@
       }
       .panel { padding: 18px; }
     }
+
+    
+/* ============================================================
+   LIVE PARTICIPANTS PANEL
+   ============================================================ */
+
+.participants-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.participants-stat {
+  padding: 15px;
+  border-radius: 10px;
+  background: #f4f6fa;
+  border: 1px solid #e8edf4;
+}
+
+.participants-stat small {
+  display: block;
+  color: #718096;
+  font-size: 12px;
+}
+
+.participants-stat strong {
+  display: block;
+  font-size: 25px;
+  margin-top: 7px;
+}
+
+.participants-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 15px 0;
+}
+
+.participants-updated {
+  color: #718096;
+  font-size: 12px;
+}
+
+.participants-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #e5eaf1;
+  border-radius: 9px;
+}
+
+.participants-table {
+  width: 100%;
+  min-width: 700px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.participants-table th,
+.participants-table td {
+  text-align: left;
+  padding: 12px;
+  border-bottom: 1px solid #edf0f5;
+}
+
+.participants-table th {
+  background: #f5f7fb;
+  color: #526176;
+  font-size: 11px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.participants-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.participants-present {
+  display: inline-block;
+  color: #17663a;
+  background: #e8f8ef;
+  border-radius: 20px;
+  padding: 5px 9px;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.participants-absent {
+  display: inline-block;
+  color: #8a5a10;
+  background: #fff3df;
+  border-radius: 20px;
+  padding: 5px 9px;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.participants-empty {
+  text-align: center;
+  padding: 30px 12px;
+  color: #718096;
+}
+
+.participants-error {
+  padding: 12px;
+  margin: 12px 0;
+  background: #fff0f0;
+  color: #a32626;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.participants-footnote {
+  margin-top: 13px;
+  color: #94a3b8;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+@media(max-width: 600px) {
+  .participants-summary {
+    grid-template-columns: 1fr;
+  }
+}
+
   </style>
 </head>
 
@@ -440,6 +567,90 @@
 
     </div>
 
+
+    <!-- LIVE EVENT PARTICIPANTS -->
+    <div class="panel" id="scannerParticipantsPanel">
+
+      <h2 class="heading">Event Participants</h2>
+
+      <p class="subheading">
+        Live participant attendance for the selected event.
+        This list includes individual members of allocated registrations.
+      </p>
+
+      <div class="participants-summary">
+
+        <div class="participants-stat">
+          <small>Total allocated</small>
+          <strong id="scannerParticipantsTotal">—</strong>
+        </div>
+
+        <div class="participants-stat">
+          <small>Present</small>
+          <strong id="scannerParticipantsPresent">—</strong>
+        </div>
+
+        <div class="participants-stat">
+          <small>Absent</small>
+          <strong id="scannerParticipantsAbsent">—</strong>
+        </div>
+
+      </div>
+
+      <div id="scannerParticipantsError" class="participants-error hidden"></div>
+
+      <div class="participants-toolbar">
+
+        <span id="scannerParticipantsUpdated" class="participants-updated">
+          Select an event to view participants.
+        </span>
+
+        <button
+          type="button"
+          class="secondary-button"
+          id="scannerParticipantsRefreshButton"
+          onclick="refreshScannerParticipants(true)"
+          disabled>
+          Refresh now
+        </button>
+
+      </div>
+
+      <div class="participants-table-wrap">
+
+        <table class="participants-table">
+
+          <thead>
+            <tr>
+              <th>Sr.</th>
+              <th>Participant</th>
+              <th>Slot</th>
+              <th>Attendance</th>
+              <th>Check-in time</th>
+              <th>Checked in by</th>
+            </tr>
+          </thead>
+
+          <tbody id="scannerParticipantsBody">
+            <tr>
+              <td colspan="6" class="participants-empty">
+                Select an event to load participants.
+              </td>
+            </tr>
+          </tbody>
+
+        </table>
+
+      </div>
+
+      <div class="participants-footnote">
+        Automatically refreshes every five seconds.
+        Successful scans also trigger an immediate refresh.
+      </div>
+
+    </div>
+
+    
   </section>
 
   <div id="fatalNotice" class="notice error hidden"></div>
@@ -471,7 +682,15 @@ const IDOS_SCANNER_CONFIG = Object.freeze({
 let scannerToken = "";
 let scannerUser = null;
 let assignedEvents = [];
+/* ============================================================
+   PARTICIPANT LIST STATE
+   ============================================================ */
 
+let scannerParticipantsTimer = null;
+let scannerParticipantsBusy = false;
+let scannerParticipantsEventId = "";
+let scannerParticipantsRequestSequence = 0;
+  
 let html5QrCode = null;
 let cameraRunning = false;
 let scanInProgress = false;
@@ -938,7 +1157,13 @@ async function onEventChange() {
   }
 
   const eventId = element("eventSelect").value;
-
+  
+  if (!eventId) {
+  stopScannerParticipantsRefresh();
+  scannerParticipantsEventId = "";
+  clearScannerParticipants();
+}
+  
   element("startButton").disabled = !eventId;
 
   const info = element("eventInfo");
@@ -985,7 +1210,9 @@ async function onEventChange() {
   );
 }
 
-
+if (eventId) {
+  startScannerParticipantsRefresh(eventId);
+}
 /* ============================================================
    CAMERA
    ============================================================ */
@@ -1412,6 +1639,10 @@ function handleScanResult(result) {
     details
   );
 
+  // Refresh attendance immediately after a successful check-in.
+// This does not stop or restart the camera.
+refreshScannerParticipants(false);
+  
   setCameraStatus(
     "Attendance recorded. Ready for the next participant."
   );
@@ -1419,10 +1650,250 @@ function handleScanResult(result) {
 
 
 /* ============================================================
+   LIVE PARTICIPANTS — SCANNER
+   ============================================================ */
+
+function stopScannerParticipantsRefresh() {
+
+  if (scannerParticipantsTimer !== null) {
+    clearInterval(scannerParticipantsTimer);
+    scannerParticipantsTimer = null;
+  }
+
+  scannerParticipantsBusy = false;
+  scannerParticipantsRequestSequence++;
+}
+
+
+function clearScannerParticipants(message) {
+
+  element("scannerParticipantsTotal").textContent = "—";
+  element("scannerParticipantsPresent").textContent = "—";
+  element("scannerParticipantsAbsent").textContent = "—";
+
+  element("scannerParticipantsBody").innerHTML =
+    '<tr><td colspan="6" class="participants-empty">' +
+    escapeScannerHtml(message || "Select an event to load participants.") +
+    '</td></tr>';
+
+  element("scannerParticipantsUpdated").textContent =
+    message || "Select an event to load participants.";
+
+  element("scannerParticipantsRefreshButton").disabled = true;
+
+  element("scannerParticipantsError").classList.add("hidden");
+}
+
+
+function startScannerParticipantsRefresh(eventId) {
+
+  stopScannerParticipantsRefresh();
+
+  scannerParticipantsEventId = String(eventId || "");
+
+  if (!scannerParticipantsEventId || !scannerToken) {
+    clearScannerParticipants();
+    return;
+  }
+
+  element("scannerParticipantsRefreshButton").disabled = false;
+
+  clearScannerParticipants("Loading allocated participants...");
+
+  refreshScannerParticipants(false);
+
+  scannerParticipantsTimer = setInterval(function() {
+    refreshScannerParticipants(false);
+  }, 5000);
+}
+
+
+async function refreshScannerParticipants(manual) {
+
+  const eventId = scannerParticipantsEventId;
+
+  if (
+    !eventId ||
+    !scannerToken ||
+    scannerParticipantsBusy
+  ) {
+    return;
+  }
+
+  const requestSequence = ++scannerParticipantsRequestSequence;
+
+  scannerParticipantsBusy = true;
+
+  const button = element("scannerParticipantsRefreshButton");
+
+  if (manual) {
+    button.disabled = true;
+    button.textContent = "Refreshing...";
+    element("scannerParticipantsUpdated").textContent =
+      "Refreshing participant data...";
+  }
+
+  element("scannerParticipantsError").classList.add("hidden");
+
+  try {
+
+    const result = await callScannerApi(
+      "scanner.getParticipants",
+      {
+        scannerToken: scannerToken,
+        eventId: eventId
+      }
+    );
+
+    if (
+      requestSequence !== scannerParticipantsRequestSequence ||
+      eventId !== scannerParticipantsEventId
+    ) {
+      return;
+    }
+
+    if (!result || result.success !== true) {
+      throw new Error(
+        "The participant service returned an invalid response."
+      );
+    }
+
+    renderScannerParticipants(result);
+
+    element("scannerParticipantsUpdated").textContent =
+      "Last updated: " + new Date().toLocaleTimeString();
+
+  } catch (error) {
+
+    if (
+      requestSequence !== scannerParticipantsRequestSequence ||
+      eventId !== scannerParticipantsEventId
+    ) {
+      return;
+    }
+
+    const errorBox = element("scannerParticipantsError");
+
+    errorBox.textContent =
+      error.message || "Unable to load participant data.";
+
+    errorBox.classList.remove("hidden");
+
+    element("scannerParticipantsUpdated").textContent =
+      "Participant list could not be refreshed.";
+
+  } finally {
+
+    if (
+      requestSequence === scannerParticipantsRequestSequence
+    ) {
+      scannerParticipantsBusy = false;
+
+      button.disabled = !scannerParticipantsEventId;
+      button.textContent = "Refresh now";
+    }
+  }
+}
+
+
+function renderScannerParticipants(result) {
+
+  const summary = result.summary || {};
+
+  const participants = Array.isArray(result.participants)
+    ? result.participants
+    : [];
+
+  element("scannerParticipantsTotal").textContent =
+    Number(summary.total) || 0;
+
+  element("scannerParticipantsPresent").textContent =
+    Number(summary.present) || 0;
+
+  element("scannerParticipantsAbsent").textContent =
+    Number(summary.absent) || 0;
+
+  const tbody = element("scannerParticipantsBody");
+
+  if (!participants.length) {
+
+    tbody.innerHTML =
+      '<tr><td colspan="6" class="participants-empty">' +
+      'No allocated participants found for this event.' +
+      '</td></tr>';
+
+    return;
+  }
+
+  tbody.innerHTML = participants.map(function(person, index) {
+
+    const status = String(
+      person.attendanceStatus || "ABSENT"
+    ).toUpperCase();
+
+    const present = status === "PRESENT";
+
+    const checkedInAt = person.checkedInAt
+      ? formatScannerParticipantDate(person.checkedInAt)
+      : "—";
+
+    return `
+      <tr>
+        <td>${index + 1}</td>
+        <td><strong>${escapeScannerHtml(person.participantName || "Unnamed participant")}</strong></td>
+        <td>${escapeScannerHtml(person.slotNumber || "—")}</td>
+        <td>
+          <span class="${present ? "participants-present" : "participants-absent"}">
+            ${present ? "PRESENT" : "ABSENT"}
+          </span>
+        </td>
+        <td>${escapeScannerHtml(checkedInAt)}</td>
+        <td>${escapeScannerHtml(person.checkedInBy || "—")}</td>
+      </tr>
+    `;
+
+  }).join("");
+}
+
+
+function formatScannerParticipantDate(value) {
+
+  const date = new Date(value);
+
+  if (isNaN(date.getTime())) {
+    return "—";
+  }
+
+  return date.toLocaleString();
+}
+
+
+function escapeScannerHtml(value) {
+
+  return String(value == null ? "" : value).replace(
+    /[&<>"']/g,
+    function(character) {
+      return {
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[character];
+    }
+  );
+}
+
+/* ============================================================
    LOGOUT
    ============================================================ */
 
-async function logoutScanner() {
+async function logoutScanner()
+stopScannerParticipantsRefresh();
+scannerParticipantsEventId = "";
+clearScannerParticipants();
+
+{
 
   const tokenToRevoke = scannerToken;
 
