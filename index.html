@@ -342,7 +342,7 @@
       </div>
 
       <div class="field">
-        <label for="operatorIdInput">OPERATOR ID</label>
+        <label for="operatorIdInput">OPERATOR EMAIL</label>
         <input
           id="operatorIdInput"
           type="text"
@@ -662,8 +662,10 @@ async function loginScanner(event) {
     .trim()
     .toUpperCase();
 
-  const operatorId = element("operatorIdInput").value
-    .trim();
+  const operatorEmail = element("operatorIdInput")
+  .value
+  .trim()
+  .toLowerCase();
 
   const pin = element("pinInput").value.trim();
 
@@ -689,15 +691,12 @@ async function loginScanner(event) {
 
   try {
 
-    const result = await callScannerApi(
-      "scanner.login",
-      {
-        festId: festId,
-        operatorId: operatorId,
-        pin: pin,
-        deviceInfo: navigator.userAgent
-      }
-    );
+    const result = await callScannerApi("scanner.login", {
+  festId: festId,
+  operatorEmail: operatorEmail,
+  pin: pin,
+  deviceInfo: navigator.userAgent
+});
 
     if (!result || !result.scannerToken) {
       throw new Error(
